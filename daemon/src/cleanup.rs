@@ -100,7 +100,8 @@ fn select_expired_rebuilds(
     Ok(ids)
 }
 
-fn delete_rebuilds(connection: &mut SqliteConnection, ids: &[i32]) -> Result<()> {
+/// Delete the given rebuilds and the logs that only they referenced.
+pub fn delete_rebuilds(connection: &mut SqliteConnection, ids: &[i32]) -> Result<()> {
     let build_log_ids = rebuilds::table
         .filter(rebuilds::id.eq_any(ids))
         .select(rebuilds::build_log_id)

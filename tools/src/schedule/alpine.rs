@@ -119,6 +119,7 @@ pub async fn sync(http: &http::Client, sync: &PkgsSync) -> Result<Vec<PackageRep
                 release: Some(release.name().to_string()),
                 architecture: arch.clone(),
                 packages: Vec::new(),
+                prune_unseen: false,
             };
 
             for repo in &sync.components {

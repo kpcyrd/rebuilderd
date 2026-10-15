@@ -34,6 +34,7 @@ pub async fn sync(http: &http::Client, sync: &PkgsSync) -> Result<Vec<PackageRep
                 release: Some(release.name().to_string()),
                 architecture: architecture.clone(),
                 packages: Vec::new(),
+                prune_unseen: false,
             };
 
             info!("Detecting tails versions");

@@ -306,6 +306,7 @@ impl SyncState {
             release: Some(release.to_string()),
             architecture: architecture.to_string(),
             packages: Vec::new(),
+            prune_unseen: false,
         })
     }
 
@@ -516,6 +517,7 @@ mod tests {
                 release: Some("trixie-proposed-updates".to_string()),
                 architecture: "amd64".to_string(),
                 packages: vec![],
+                prune_unseen: false,
             }]
         );
     }
@@ -768,6 +770,7 @@ Section: misc
                     ],
                 },
             ],
+            prune_unseen: false,
         });
 
         assert_eq!(state, SyncState { reports });
@@ -887,6 +890,7 @@ Section: misc
                     ],
                 },
             ],
+            prune_unseen: false,
         });
 
         assert_eq!(state, SyncState { reports });
@@ -1274,6 +1278,7 @@ Section: mail
                     ],
                 },
             ],
+            prune_unseen: false,
         });
 
         reports.insert(("sid".to_string(), "all".to_string()), PackageReport {
@@ -1296,6 +1301,7 @@ Section: mail
                     ],
                 },
             ],
+            prune_unseen: false,
         });
 
         assert_eq!(state, SyncState { reports });
@@ -1589,6 +1595,7 @@ SHA256: cc2081a6b2f6dcb82039b5097405b5836017a7bfc54a78eba36b656549e17c92
                     ]
                 }
             ],
+            prune_unseen: false,
         });
 
         reports.insert(("testing".to_string(), "amd64".to_string()), PackageReport {
@@ -1611,6 +1618,7 @@ SHA256: cc2081a6b2f6dcb82039b5097405b5836017a7bfc54a78eba36b656549e17c92
                     ]
                 }
             ],
+            prune_unseen: false,
         });
 
         assert_eq!(state, SyncState { reports });
@@ -1858,6 +1866,7 @@ SHA256: 89c378d37058ea2a6c5d4bb2c1d47c4810f7504bde9e4d8142ac9781ce9df002
                         ]
                     },
                ],
+               prune_unseen: false,
            });
 
         reports.insert(("testing".to_string(), "all".to_string()),
@@ -1888,6 +1897,7 @@ SHA256: 89c378d37058ea2a6c5d4bb2c1d47c4810f7504bde9e4d8142ac9781ce9df002
                         ]
                     },
                 ],
+                prune_unseen: false,
             },
         );
 
@@ -1898,6 +1908,7 @@ SHA256: 89c378d37058ea2a6c5d4bb2c1d47c4810f7504bde9e4d8142ac9781ce9df002
                 release: Some("sid".to_string()),
                 architecture: "amd64".to_string(),
                 packages: vec![],
+                prune_unseen: false,
             },
         );
 
@@ -1908,6 +1919,7 @@ SHA256: 89c378d37058ea2a6c5d4bb2c1d47c4810f7504bde9e4d8142ac9781ce9df002
                 release: Some("testing".to_string()),
                 architecture: "amd64".to_string(),
                 packages: vec![],
+                prune_unseen: false,
             },
         );
 
@@ -2003,7 +2015,8 @@ Filename: pool/main/r/rust-sniffglue/sniffglue-dbgsym_0.14.0-2_amd64.deb
                             architecture: "amd64".to_string(),
                             url: "http://deb.debian.org/debian/pool/main/r/rust-sniffglue/sniffglue_0.14.0-2_amd64.deb".to_string(),
                         }]
-                    }]
+                    }],
+                    prune_unseen: false,
                 },
                 PackageReport {
                     distribution: "debian".to_string(),
@@ -2020,7 +2033,8 @@ Filename: pool/main/r/rust-sniffglue/sniffglue-dbgsym_0.14.0-2_amd64.deb
                             architecture: "amd64".to_string(),
                             url: "http://deb.debian.org/debian-debug/pool/main/r/rust-sniffglue/sniffglue-dbgsym_0.14.0-2_amd64.deb".to_string()
                         }]
-                    }]
+                    }],
+                    prune_unseen: false,
                 },
             ]
         );
@@ -2243,7 +2257,8 @@ SHA256: b5b0a2543abcf5c6f07fb30a574bd7f5ac0b6a831f82e11137f71e3738fefb91
                             architecture: "amd64".to_string(),
                             url: "http://deb.debian.org/debian/pool/main/a/acl/libacl1-udeb_2.3.2-2+b1_amd64.udeb".to_string()
                         },
-                    ]}]
+                    ]}],
+                    prune_unseen: false,
                 },
             ]
         );

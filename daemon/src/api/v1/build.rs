@@ -113,10 +113,15 @@ pub async fn submit_rebuild_report(
     }
 
     let report = request.into_inner();
-    let queued = queue::table
+    // gone if the package was superseded while it was being rebuilt
+    let Some(queued) = queue::table
         .filter(queue::id.is(report.queue_id))
         .get_result::<Queued>(connection.as_mut())
-        .map_err(Error::from)?;
+        .optional()
+        .map_err(Error::from)?
+    else {
+        return Ok(HttpResponse::NotFound());
+    };
 
     // figure out any other build inputs that should share this result (same input, backend, and arch). Will include the
     // enqueued build ID as well, so no need to add it later.
