@@ -31,6 +31,10 @@ pub async fn sync(http: &http::Client, sync: &PkgsSync) -> Result<Vec<PackageRep
                 let packages = repomd::fetch_package_index(http, &base_url).await?;
 
                 for pkg in packages {
+                    if pkg.arch != *arch && pkg.arch != "noarch" {
+                        continue;
+                    }
+
                     if !rules::matches(sync, &pkg, component) {
                         continue;
                     }
