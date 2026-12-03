@@ -1,5 +1,5 @@
 use bzip2::read::BzDecoder;
-use flate2::read::GzDecoder;
+use flate2::read::MultiGzDecoder;
 use rebuilderd_common::errors::*;
 use std::io::Read;
 use xz2::read::XzDecoder;
@@ -33,7 +33,8 @@ pub fn detect_compression(bytes: &[u8]) -> CompressedWith {
 
 pub fn stream<'a>(comp: CompressedWith, bytes: &'a [u8]) -> Result<Box<dyn Read + 'a>> {
     match comp {
-        CompressedWith::Gzip => Ok(Box::new(GzDecoder::new(bytes))),
+        // Multi-member: Alpine's APKINDEX.tar.gz is a signature stream followed by the index
+        CompressedWith::Gzip => Ok(Box::new(MultiGzDecoder::new(bytes))),
         CompressedWith::Bzip2 => Ok(Box::new(BzDecoder::new(bytes))),
         CompressedWith::Xz => Ok(Box::new(XzDecoder::new(bytes))),
         CompressedWith::Zstd => Ok(Box::new(zstd::Decoder::new(bytes)?)),
