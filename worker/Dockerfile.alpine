@@ -10,7 +10,11 @@ RUN --mount=type=cache,target=/var/cache/buildkit \
     cp -v /var/cache/buildkit/alpine/target/release/rebuilderd-worker /
 
 FROM alpine:3.24
-RUN apk add --no-cache libgcc zstd-libs
+RUN apk add --no-cache libgcc zstd-libs alpine-sdk python3
+COPY --from=0 \
+    /usr/src/rebuilderd/worker/rebuilder-alpine.sh \
+    /usr/src/rebuilderd/worker/alpine-graft-signature.py \
+    /usr/local/libexec/rebuilderd/
 COPY --from=0 /rebuilderd-worker /usr/local/bin/
 ENV REBUILDERD_WORKER_BACKEND=alpine=/usr/local/libexec/rebuilderd/rebuilder-alpine.sh
 ENTRYPOINT ["rebuilderd-worker"]
