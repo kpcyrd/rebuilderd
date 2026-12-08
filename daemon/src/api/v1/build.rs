@@ -6,6 +6,7 @@ use crate::api::v1::util::friends::{
     mark_build_input_friends_as_non_retriable,
 };
 use crate::api::v1::util::pagination::PaginateDsl;
+use crate::api::v1::util::routing::NamedId;
 use crate::config::Config;
 use crate::db::Pool;
 use crate::models::{
@@ -262,12 +263,15 @@ pub async fn submit_rebuild_report(
 }
 
 #[get("/{id}")]
-pub async fn get_build(pool: web::Data<Pool>, id: web::Path<i32>) -> web::Result<impl Responder> {
+pub async fn get_build(
+    pool: web::Data<Pool>,
+    id: web::Path<NamedId>,
+) -> web::Result<impl Responder> {
     let mut connection = pool.get().map_err(Error::from)?;
 
     if let Some(record) = rebuilds::table
         .inner_join(build_inputs::table.inner_join(source_packages::table))
-        .filter(rebuilds::id.is(*id))
+        .filter(rebuilds::id.is(id.value()))
         .select((
             rebuilds::id,
             source_packages::name,
@@ -295,12 +299,12 @@ pub async fn get_build(pool: web::Data<Pool>, id: web::Path<i32>) -> web::Result
 pub async fn get_build_log(
     req: HttpRequest,
     pool: web::Data<Pool>,
-    id: web::Path<i32>,
+    id: web::Path<NamedId>,
 ) -> web::Result<impl Responder> {
     let mut connection = pool.get().map_err(Error::from)?;
 
     let build_log = rebuilds::table
-        .filter(rebuilds::id.is(id.into_inner()))
+        .filter(rebuilds::id.is(id.value()))
         .inner_join(build_logs::table)
         .select(build_logs::build_log)
         .first::<Vec<u8>>(connection.as_mut())
@@ -313,7 +317,7 @@ pub async fn get_build_log(
 #[get("/{id}/artifacts")]
 pub async fn get_build_artifacts(
     pool: web::Data<Pool>,
-    id: web::Path<i32>,
+    id: web::Path<NamedId>,
 ) -> web::Result<impl Responder> {
     let mut connection = pool.get().map_err(Error::from)?;
     let records = rebuilds::table
@@ -322,7 +326,7 @@ pub async fn get_build_artifacts(
                 .left_join(diffoscope_logs::table)
                 .left_join(attestation_logs::table),
         )
-        .filter(rebuilds::id.is(id.into_inner()))
+        .filter(rebuilds::id.is(id.value()))
         .select((
             rebuild_artifacts::id,
             rebuild_artifacts::name,
@@ -339,7 +343,7 @@ pub async fn get_build_artifacts(
 #[get("/{id}/artifacts/{artifact_id}")]
 pub async fn get_build_artifact(
     pool: web::Data<Pool>,
-    path: web::Path<(i32, i32)>,
+    path: web::Path<(NamedId, i32)>,
 ) -> web::Result<impl Responder> {
     let mut connection = pool.get().map_err(Error::from)?;
 
@@ -349,7 +353,7 @@ pub async fn get_build_artifact(
                 .left_join(diffoscope_logs::table)
                 .left_join(attestation_logs::table),
         )
-        .filter(rebuilds::id.is(path.0))
+        .filter(rebuilds::id.is(path.0.value()))
         .filter(rebuild_artifacts::id.is(path.1))
         .select((
             rebuild_artifacts::id,
@@ -373,13 +377,13 @@ pub async fn get_build_artifact(
 pub async fn get_build_artifact_diffoscope(
     req: HttpRequest,
     pool: web::Data<Pool>,
-    path: web::Path<(i32, i32)>,
+    path: web::Path<(NamedId, i32)>,
 ) -> web::Result<impl Responder> {
     let mut connection = pool.get().map_err(Error::from)?;
 
     let diffoscope = rebuilds::table
         .inner_join(rebuild_artifacts::table.left_join(diffoscope_logs::table))
-        .filter(rebuilds::id.is(path.0))
+        .filter(rebuilds::id.is(path.0.value()))
         .filter(rebuild_artifacts::id.is(path.1))
         .select(diffoscope_logs::diffoscope_log.nullable())
         .first::<Option<Vec<u8>>>(connection.as_mut())
@@ -398,7 +402,7 @@ pub async fn get_build_artifact_diffoscope(
 pub async fn get_build_artifact_attestation(
     req: HttpRequest,
     pool: web::Data<Pool>,
-    path: web::Path<(i32, i32)>,
+    path: web::Path<(NamedId, i32)>,
     cfg: web::Data<Config>,
     private_key: web::Data<Arc<PrivateKey>>,
 ) -> web::Result<impl Responder> {
@@ -406,7 +410,7 @@ pub async fn get_build_artifact_attestation(
 
     let attestation = rebuilds::table
         .inner_join(rebuild_artifacts::table.left_join(attestation_logs::table))
-        .filter(rebuilds::id.is(path.0))
+        .filter(rebuilds::id.is(path.0.value()))
         .filter(rebuild_artifacts::id.is(path.1))
         .select(attestation_logs::attestation_log.nullable())
         .first::<Option<Vec<u8>>>(connection.as_mut())
