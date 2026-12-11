@@ -1,12 +1,14 @@
 use crate::api::v1::util::auth;
 use crate::api::v1::util::filters::{
     IntoBinaryIdentityFilter, IntoFreshnessFilter, IntoOriginFilter, IntoSourceIdentityFilter,
+    binary_component_filter,
 };
 use crate::api::v1::util::friends::{
     build_input_friends, get_largest_retry_count_among_friends, has_queued_friend,
     mark_build_input_friends_as_non_retriable,
 };
 use crate::api::v1::util::pagination::PaginateDsl;
+use crate::cleanup;
 use crate::config::Config;
 use crate::db::{Pool, SqliteConnectionWrap};
 use crate::models::{BuildInput, NewBinaryPackage, NewBuildInput, NewQueued, NewSourcePackage};
@@ -28,7 +30,7 @@ use rebuilderd_common::api::v1::{
     BinaryIdentityFilter, BuildStatus, FreshnessFilter, OriginFilter, PackageReport, Page,
     Priority, ResultPage, SourceIdentityFilter, SourcePackageReport,
 };
-use rebuilderd_common::errors::Error;
+use rebuilderd_common::errors::{Error, info};
 
 mod aliases {
     diesel::alias!(crate::schema::rebuilds as r1: RebuildsAlias1, crate::schema::rebuilds as r2: RebuildsAlias2);
@@ -187,6 +189,66 @@ fn drop_unseen_scoped_jobs(
     Ok(())
 }
 
+/// Deletes the build inputs of the report's architecture whose source package
+/// was not seen in the last sync, together with their builds and the logs
+/// nothing else references, and the source packages left without build
+/// inputs. Jobs a worker already picked up are deleted as well; the worker's
+/// next ping fails and it abandons the build.
+fn prune_unseen_scoped_packages(
+    connection: &mut SqliteConnection,
+    report: &PackageReport,
+) -> Result<(), Error> {
+    // only the build inputs of the report's architecture: seen_in_last_sync is
+    // per source package, which may have build inputs of other architectures
+    let (input_ids, unseen): (Vec<i32>, Vec<i32>) = build_inputs::table
+        .inner_join(source_packages::table)
+        .filter(source_packages::distribution.is(&report.distribution))
+        .filter(source_packages::release.is(&report.release))
+        .filter(build_inputs::architecture.is(&report.architecture))
+        .filter(source_packages::seen_in_last_sync.is(false))
+        .select((build_inputs::id, source_packages::id))
+        .load::<(i32, i32)>(connection)
+        .map_err(Error::from)?
+        .into_iter()
+        .unzip();
+
+    if input_ids.is_empty() {
+        return Ok(());
+    }
+
+    let rebuild_ids = rebuilds::table
+        .filter(rebuilds::build_input_id.eq_any(&input_ids))
+        .select(rebuilds::id)
+        .load::<i32>(connection)
+        .map_err(Error::from)?;
+    cleanup::delete_rebuilds(connection, &rebuild_ids)?;
+
+    // cascades to binary_packages and queue
+    delete(build_inputs::table.filter(build_inputs::id.eq_any(&input_ids)))
+        .execute(connection)
+        .map_err(Error::from)?;
+
+    delete(
+        source_packages::table
+            .filter(source_packages::id.eq_any(&unseen))
+            .filter(not(exists(build_inputs::table.filter(
+                build_inputs::source_package_id.eq(source_packages::id),
+            )))),
+    )
+    .execute(connection)
+    .map_err(Error::from)?;
+
+    info!(
+        "Pruned {} superseded build inputs of {} {:?} {}",
+        input_ids.len(),
+        report.distribution,
+        report.release,
+        report.architecture
+    );
+
+    Ok(())
+}
+
 #[post("")]
 pub async fn submit_package_report(
     req: HttpRequest,
@@ -295,6 +357,10 @@ pub async fn submit_package_report(
         }
 
         drop_unseen_scoped_jobs(conn.as_mut(), &report)?;
+
+        if report.prune_unseen {
+            prune_unseen_scoped_packages(conn.as_mut(), &report)?;
+        }
 
         Ok::<(), Error>(())
     })?;
@@ -511,6 +577,7 @@ pub async fn get_binary_packages(
                 .into_inner()
                 .into_filter(binary_packages::architecture),
         )
+        .filter(binary_component_filter(origin_filter.component.clone()))
         .filter(binary_identity_filter.clone().into_inner().into_filter(
             binary_packages::name,
             binary_packages::version,
@@ -533,6 +600,7 @@ pub async fn get_binary_packages(
                 .into_inner()
                 .into_filter(binary_packages::architecture),
         )
+        .filter(binary_component_filter(origin_filter.component.clone()))
         .filter(
             freshness_filter
                 .into_inner()

@@ -25,6 +25,7 @@ pub fn single_package_report() -> PackageReport {
                 url: DUMMY_BINARY_PACKAGE_URL.to_string(),
             }],
         }],
+        prune_unseen: false,
     }
 }
 
@@ -66,7 +67,14 @@ pub fn single_package_with_multiple_artifacts_report() -> PackageReport {
                 },
             ],
         }],
+        prune_unseen: false,
     }
+}
+
+pub fn single_package_with_multiple_components_report() -> PackageReport {
+    let mut report = single_package_with_multiple_artifacts_report();
+    report.packages[0].artifacts[1].component = Some(DUMMY_OTHER_COMPONENT.to_string());
+    report
 }
 
 pub fn single_package_report_from_different_distribution() -> PackageReport {
@@ -109,6 +117,21 @@ pub fn single_package_report_from_different_architecture() -> PackageReport {
                 binary_package.architecture = DUMMY_OTHER_ARCHITECTURE.to_string();
             })
     });
+    report
+}
+
+pub const DUMMY_NEWER_SOURCE_PACKAGE_VERSION: &str = "2";
+pub const DUMMY_NEWER_SOURCE_PACKAGE_URL: &str = "https://placeholder.org/foo-2.buildinfo.txt";
+
+/// The next version of `single_package_report`, replacing the previous one
+/// like a new OpenWrt snapshot does.
+pub fn newer_single_package_report_pruning_unseen() -> PackageReport {
+    let mut report = PackageReport {
+        prune_unseen: true,
+        ..single_package_report()
+    };
+    report.packages[0].version = DUMMY_NEWER_SOURCE_PACKAGE_VERSION.to_string();
+    report.packages[0].url = DUMMY_NEWER_SOURCE_PACKAGE_URL.to_string();
     report
 }
 
@@ -159,5 +182,6 @@ pub fn multiple_package_report() -> PackageReport {
                 ],
             },
         ],
+        prune_unseen: false,
     }
 }

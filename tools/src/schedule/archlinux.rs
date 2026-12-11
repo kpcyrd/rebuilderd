@@ -221,6 +221,7 @@ pub async fn sync(http: &http::Client, sync: &PkgsSync) -> Result<Vec<PackageRep
             release: None,
             architecture: arch.clone(),
             packages: Vec::new(),
+            prune_unseen: false,
         };
 
         let mut bases = BuildGroups::default();
