@@ -227,7 +227,10 @@ pub async fn sync(http: &http::Client, sync: &PkgsSync) -> Result<Vec<PackageRep
 
         for component in &sync.components {
             let db = mirror_to_url(source, component, arch, &format!("{}.db", component))?;
-            let bytes = fetch_url_or_path(http, &db).await?;
+            let Some(bytes) = fetch_url_or_path(http, &db).await? else {
+                info!("Package index not found at {db:?}, skipping");
+                continue;
+            };
 
             info!("Parsing index ({} bytes)...", bytes.len());
             for pkg in extract_pkgs(&bytes)? {

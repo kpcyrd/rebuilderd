@@ -13,10 +13,18 @@ pub async fn fetch_package_index(
     http: &http::Client,
     base_url: &str,
 ) -> Result<Vec<PackagesXmlItem>> {
-    let bytes = fetch_url_or_path(http, &format!("{base_url}/repodata/repomd.xml")).await?;
+    let repomd_url = format!("{base_url}/repodata/repomd.xml");
+    let Some(bytes) = fetch_url_or_path(http, &repomd_url).await? else {
+        info!("Repomd not found at {repomd_url:?}, skipping");
+        return Ok(Default::default());
+    };
     let location = get_primary_location_from_xml(&bytes)?;
 
-    let bytes = fetch_url_or_path(http, &format!("{base_url}/{location}")).await?;
+    let primary_url = format!("{base_url}/{location}");
+    let Some(bytes) = fetch_url_or_path(http, &primary_url).await? else {
+        info!("Primary package index not found at {primary_url:?}, skipping");
+        return Ok(Default::default());
+    };
     info!("Parsing index ({} bytes)...", bytes.len());
 
     let comp = decompress::detect_compression(&bytes);

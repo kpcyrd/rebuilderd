@@ -9,23 +9,24 @@ pub mod fedora;
 pub mod repomd;
 pub mod tails;
 
-pub async fn fetch_url_or_path(client: &http::Client, path: &str) -> Result<Vec<u8>> {
-    let bytes = if path.starts_with("https://") || path.starts_with("http://") {
-        info!("Downloading {:?}...", path);
-        client
-            .get(path)
-            .send()
-            .await?
-            .error_for_status()?
-            .bytes()
-            .await?
-            .to_vec()
-    } else {
+pub async fn fetch_url_or_path(client: &http::Client, path: &str) -> Result<Option<Vec<u8>>> {
+    // If it doesn't look like a url, read from disk
+    if !path.starts_with("https://") && !path.starts_with("http://") {
         info!("Reading {:?}...", path);
-        fs::read(path)?
-    };
+        let bytes = fs::read(path).context(format!("Failed to open file: {path:?}"))?;
+        return Ok(Some(bytes));
+    }
 
-    Ok(bytes)
+    info!("Downloading {:?}...", path);
+    let response = client.get(path).send().await?;
+
+    if response.status() == http::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+
+    let bytes = response.error_for_status()?.bytes().await?.to_vec();
+
+    Ok(Some(bytes))
 }
 
 pub trait Pkg {
