@@ -449,7 +449,10 @@ pub async fn sync(http: &http::Client, sync: &PkgsSync) -> Result<Vec<PackageRep
 
             // Downloading source package index
             let db_url = format!("{base_url}/{source_component}/source/Sources.xz");
-            let bytes = fetch_url_or_path(http, &db_url).await?;
+            let Some(bytes) = fetch_url_or_path(http, &db_url).await? else {
+                info!("Source package index not found at {db_url:?}, skipping");
+                continue;
+            };
 
             info!("Building map of all source packages");
             source_pkgs.import_compressed_source_package_file(&bytes)?;
@@ -458,20 +461,18 @@ pub async fn sync(http: &http::Client, sync: &PkgsSync) -> Result<Vec<PackageRep
                 // Downloading binary package index
                 let db_url = format!("{base_url}/{component}/binary-{arch}/Packages.xz");
 
-                match fetch_url_or_path(http, &db_url).await {
-                    Ok(bytes) => {
-                        state.import_compressed_binary_package_file(
-                            &bytes,
-                            &source_pkgs,
-                            release,
-                            component,
-                            sync,
-                        )?;
-                    }
-                    Err(e) => {
-                        warn!("{}, skipping", e);
-                    }
-                }
+                let Some(bytes) = fetch_url_or_path(http, &db_url).await? else {
+                    info!("Binary package index not found at {db_url:?}, skipping");
+                    continue;
+                };
+
+                state.import_compressed_binary_package_file(
+                    &bytes,
+                    &source_pkgs,
+                    release,
+                    component,
+                    sync,
+                )?;
             }
         }
     }

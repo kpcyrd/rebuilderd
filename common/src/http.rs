@@ -1,5 +1,5 @@
 use crate::errors::*;
-pub use reqwest::{Client, RequestBuilder};
+pub use reqwest::{Client, RequestBuilder, StatusCode};
 use std::time::Duration;
 
 pub fn client() -> Result<Client> {

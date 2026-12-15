@@ -124,7 +124,11 @@ pub async fn sync(http: &http::Client, sync: &PkgsSync) -> Result<Vec<PackageRep
             for repo in &sync.components {
                 // the backend parses release and repo back out of this path
                 let repo_url = format!("{}/{}/{}/{}", source, release.name(), repo, arch);
-                let bytes = fetch_url_or_path(http, &format!("{repo_url}/APKINDEX.tar.gz")).await?;
+                let apkindex_url = format!("{repo_url}/APKINDEX.tar.gz");
+                let Some(bytes) = fetch_url_or_path(http, &apkindex_url).await? else {
+                    info!("APKINDEX not found at {apkindex_url:?}, skipping");
+                    continue;
+                };
 
                 info!("Parsing index ({} bytes)...", bytes.len());
                 let pkgs = parse_index(&extract_index(&bytes)?)?
