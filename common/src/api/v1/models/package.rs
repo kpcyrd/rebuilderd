@@ -10,6 +10,12 @@ pub struct PackageReport {
     pub release: Option<String>,
     pub architecture: String,
     pub packages: Vec<SourcePackageReport>,
+    /// Delete the packages of this distribution, release and architecture that
+    /// are not part of the report, instead of only marking them as unseen. For
+    /// distributions that only ever publish their latest build, like OpenWrt
+    /// snapshots.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prune_unseen: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]

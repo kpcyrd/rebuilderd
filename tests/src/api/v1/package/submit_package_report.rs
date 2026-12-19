@@ -828,6 +828,180 @@ pub async fn drops_available_jobs_not_in_current_sync(mut isolated_server: Isola
 
 #[rstest]
 #[tokio::test]
+pub async fn keeps_unseen_packages_by_default(mut isolated_server: IsolatedServer) {
+    let client = &isolated_server.client;
+
+    setup::single_good_rebuild(client).await;
+
+    let report = PackageReport {
+        prune_unseen: false,
+        ..newer_single_package_report_pruning_unseen()
+    };
+    client.submit_package_report(&report).await.unwrap();
+
+    let source_packages = client
+        .get_source_packages(None, None, None)
+        .await
+        .unwrap()
+        .records;
+    assert_eq!(2, source_packages.len());
+
+    isolated_server.shutdown().await;
+}
+
+#[rstest]
+#[tokio::test]
+pub async fn prunes_unseen_packages_if_requested(mut isolated_server: IsolatedServer) {
+    let client = &isolated_server.client;
+
+    setup::single_good_rebuild(client).await;
+    let old_build = client
+        .get_builds(None, None, None)
+        .await
+        .unwrap()
+        .records
+        .pop()
+        .unwrap();
+
+    client
+        .submit_package_report(&newer_single_package_report_pruning_unseen())
+        .await
+        .unwrap();
+
+    let mut source_packages = client
+        .get_source_packages(None, None, None)
+        .await
+        .unwrap()
+        .records;
+    assert_eq!(1, source_packages.len());
+    let source_package = source_packages.pop().unwrap();
+    assert_eq!(DUMMY_NEWER_SOURCE_PACKAGE_VERSION, source_package.version);
+
+    let binary_packages = client
+        .get_binary_packages(None, None, None)
+        .await
+        .unwrap()
+        .records;
+    assert_eq!(1, binary_packages.len());
+
+    // the old version's rebuild and its log are gone
+    assert!(client.get_build(old_build.id).await.is_err());
+    assert!(client.get_build_log(old_build.id).await.is_err());
+    assert!(
+        client
+            .get_builds(None, None, None)
+            .await
+            .unwrap()
+            .records
+            .is_empty()
+    );
+
+    // only the new version is queued
+    let mut jobs = client
+        .get_queued_jobs(None, None, None)
+        .await
+        .unwrap()
+        .records;
+    assert_eq!(1, jobs.len());
+    assert_eq!(
+        DUMMY_NEWER_SOURCE_PACKAGE_VERSION,
+        jobs.pop().unwrap().version
+    );
+
+    isolated_server.shutdown().await;
+}
+
+#[rstest]
+#[tokio::test]
+pub async fn pruning_keeps_other_architectures(mut isolated_server: IsolatedServer) {
+    let client = &isolated_server.client;
+
+    client
+        .submit_package_report(&single_package_report())
+        .await
+        .unwrap();
+    client
+        .submit_package_report(&single_package_report_from_different_architecture())
+        .await
+        .unwrap();
+
+    // the package is gone from DUMMY_ARCHITECTURE only
+    let report = PackageReport {
+        packages: Vec::new(),
+        prune_unseen: true,
+        ..single_package_report()
+    };
+    client.submit_package_report(&report).await.unwrap();
+
+    let source_packages = client
+        .get_source_packages(None, None, None)
+        .await
+        .unwrap()
+        .records;
+    assert_eq!(1, source_packages.len());
+
+    let mut binary_packages = client
+        .get_binary_packages(None, None, None)
+        .await
+        .unwrap()
+        .records;
+    assert_eq!(1, binary_packages.len());
+    assert_eq!(
+        DUMMY_OTHER_ARCHITECTURE,
+        binary_packages.pop().unwrap().architecture
+    );
+
+    isolated_server.shutdown().await;
+}
+
+#[rstest]
+#[tokio::test]
+pub async fn pruning_drops_jobs_in_progress(mut isolated_server: IsolatedServer) {
+    let client = &isolated_server.client;
+
+    setup::registered_worker(client).await;
+    import_single_package(client).await;
+    let job = pick_up_job(client).await;
+
+    client
+        .submit_package_report(&newer_single_package_report_pruning_unseen())
+        .await
+        .unwrap();
+
+    // the worker's ping and report for the superseded version are rejected
+    assert!(client.ping_job(job.job.id).await.is_err());
+    assert!(
+        client
+            .submit_build_report(good_rebuild_report(&job))
+            .await
+            .is_err()
+    );
+
+    assert!(
+        client
+            .get_builds(None, None, None)
+            .await
+            .unwrap()
+            .records
+            .is_empty()
+    );
+
+    let mut jobs = client
+        .get_queued_jobs(None, None, None)
+        .await
+        .unwrap()
+        .records;
+    assert_eq!(1, jobs.len());
+    assert_eq!(
+        DUMMY_NEWER_SOURCE_PACKAGE_VERSION,
+        jobs.pop().unwrap().version
+    );
+
+    isolated_server.shutdown().await;
+}
+
+#[rstest]
+#[tokio::test]
 pub async fn enqueues_jobs_for_all_packages_in_sync(mut isolated_server: IsolatedServer) {
     let client = &isolated_server.client;
 

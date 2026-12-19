@@ -1124,6 +1124,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SourcePackageReport'
+        prune_unseen:
+          description: >
+            Delete packages of this distribution, release and architecture that are not part of the report, together
+            with their rebuilds and queued jobs, instead of only marking them as unseen
+          type: boolean
+          default: false
       additionalProperties: false
       required:
         - distribution

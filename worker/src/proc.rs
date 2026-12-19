@@ -109,6 +109,26 @@ impl Capture<'_> {
     }
 }
 
+/// Sends SIGTERM to the child's process group if `run` is dropped before the
+/// child exited, e.g. when the heartbeat fails because the job is gone, and
+/// SIGKILL `SIGKILL_DELAY` seconds later like the timeout does.
+struct KillOnDrop(Option<u32>);
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        let Some(pid) = self.0 else { return };
+        if let Err(err) = Capture::kill(pid, Signal::SIGTERM) {
+            warn!("Failed to kill abandoned child(pid={pid}): {err:#}");
+            return;
+        }
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(SIGKILL_DELAY));
+            // ESRCH: the process group is gone, which is the usual case
+            let _ = signal::kill(Pid::from_raw(-(pid as i32)), Signal::SIGKILL);
+        });
+    }
+}
+
 pub async fn run<I, S>(bin: &Path, args: I, opts: Options, log: &mut log::Buffer) -> Result<bool>
 where
     I: IntoIterator<Item = S> + fmt::Debug,
@@ -134,6 +154,7 @@ where
     }
 
     let mut child = cmd.spawn()?;
+    let mut guard = KillOnDrop(child.id());
 
     let mut child_stdout = child.stdout.take().unwrap();
     let mut child_stderr = child.stderr.take().unwrap();
@@ -185,6 +206,7 @@ where
             tokio::select! {
                 status = child.wait().fuse() => {
                     let status = status?;
+                    guard.0 = None;
                     info!("{:?} exited with exit={}, captured {} bytes", bin, status, log.len());
                     break status.success();
                 }
@@ -316,6 +338,39 @@ mod tests {
         );
         assert!(duration > Duration::from_secs(1));
         assert!(duration < Duration::from_secs(3));
+    }
+
+    #[tokio::test]
+    async fn dropped_run_kills_process_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let pidfile = dir.path().join("pid");
+        // the grandchild gets reaped by init once it's dead, unlike the child
+        let script = format!("sleep 30 & echo $! > {}; wait", pidfile.display());
+        let mut output = log::Buffer::new(None, None);
+        let opts = Options {
+            timeout: Duration::from_secs(600),
+            kill_at_size_limit: false,
+            passthrough: false,
+            envs: HashMap::new(),
+        };
+
+        let res = time::timeout(
+            Duration::from_secs(1),
+            run(Path::new("sh"), &["-c", &script], opts, &mut output),
+        )
+        .await;
+        assert!(res.is_err());
+
+        let pid = std::fs::read_to_string(&pidfile).unwrap();
+        let pid = Pid::from_raw(pid.trim().parse().unwrap());
+        let start = Instant::now();
+        while signal::kill(pid, None).is_ok() {
+            assert!(
+                start.elapsed() < Duration::from_secs(5),
+                "grandchild survived"
+            );
+            time::sleep(Duration::from_millis(50)).await;
+        }
     }
 
     #[tokio::test]
