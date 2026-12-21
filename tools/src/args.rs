@@ -123,6 +123,9 @@ pub struct PkgsFilter {
     /// Filter packages matching this architecture
     #[arg(long)]
     pub architecture: Option<String>,
+    /// Filter packages present in the given release
+    #[arg(long)]
+    pub release: Option<String>,
 }
 
 #[derive(Debug, Parser)]
