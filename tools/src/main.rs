@@ -103,7 +103,7 @@ pub async fn submit_package_report(client: &Client, sync: &PackageReport) -> Res
 async fn lookup_package(client: &Client, filter: PkgsFilter) -> Result<BinaryPackage> {
     let origin_filter = OriginFilter {
         distribution: filter.distro,
-        release: None, // TODO: ls.filter.release,
+        release: filter.release,
         component: filter.suite,
         architecture: filter.architecture,
     };
