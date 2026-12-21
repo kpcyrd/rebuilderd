@@ -202,7 +202,7 @@ async fn main() -> Result<()> {
         SubCommand::Pkgs(Pkgs::Ls(ls)) => {
             let origin_filter = OriginFilter {
                 distribution: ls.filter.distro,
-                release: None, // TODO: ls.filter.release,
+                release: ls.filter.release,
                 component: ls.filter.suite,
                 architecture: ls.filter.architecture,
             };
