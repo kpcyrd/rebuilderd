@@ -291,19 +291,15 @@ async fn main() -> Result<()> {
             }
         }
         SubCommand::Diffoscope(diffoscope) => {
-            let tmp = async_tempfile::TempDir::builder()
-                .prefix("rebuilderd-")
-                .create()
-                .await?;
+            let tmp = tempfile::Builder::new().prefix("rebuilderd").tempdir()?;
             let output = diffoscope::diffoscope(
                 &diffoscope.a,
                 &diffoscope.b,
-                tmp.dir_path(),
+                tmp.path(),
                 &config.diffoscope,
             )
             .await?;
             print!("{}", output);
-            tmp.drop_async().await;
         }
         SubCommand::CheckConfig => {
             let json = serde_json::to_string_pretty(&config)?;
