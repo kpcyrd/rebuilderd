@@ -19,8 +19,6 @@ pub async fn diffoscope(
     let mut args = settings.args.iter().map(OsString::from).collect::<Vec<_>>();
     let timeout = settings.timeout.unwrap_or(DIFF_DEFAULT_TIMEOUT);
 
-    let sigkill_delay = Duration::from_secs(settings.sigkill_delay);
-
     args.push(format!("--timeout={timeout}").into());
     args.push("--".into());
     args.push(a.into());
@@ -29,7 +27,7 @@ pub async fn diffoscope(
     let opts = proc::Options {
         timeout: Duration::from_secs(timeout + SIGTERM_DELAY), // give diffoscope extra time to finish on it's own
         kill_at_size_limit: true,
-        sigkill_delay,
+        sigkill_delay: settings.sigkill_delay(),
         passthrough: false,
         envs: [("TMPDIR".into(), tmpdir.into())].into_iter().collect(),
     };

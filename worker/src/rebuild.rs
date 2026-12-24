@@ -261,7 +261,7 @@ async fn verify(
     let opts = proc::Options {
         timeout: Duration::from_secs(timeout),
         kill_at_size_limit: false,
-        sigkill_delay: Duration::from_secs(ctx.build.sigkill_delay),
+        sigkill_delay: ctx.build.sigkill_delay(),
         passthrough: !ctx.build.silent,
         envs: [("REBUILDERD_OUTDIR".into(), out_dir.into())]
             .into_iter()

@@ -4,11 +4,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 
-// 15min, serde needs this as a function instead of a constant
-fn sigkill_default_delay() -> u64 {
-    900
-}
+// 15min
+const SIGKILL_DEFAULT_DELAY: u64 = 900;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct ConfigFile {
@@ -29,10 +28,15 @@ pub struct ConfigFile {
 pub struct Build {
     pub timeout: Option<u64>,
     pub max_bytes: Option<usize>,
-    #[serde(default = "sigkill_default_delay")]
-    pub sigkill_delay: u64,
+    pub sigkill_delay: Option<u64>,
     #[serde(default)]
     pub silent: bool,
+}
+
+impl Build {
+    pub fn sigkill_delay(&self) -> Duration {
+        Duration::from_secs(self.sigkill_delay.unwrap_or(SIGKILL_DEFAULT_DELAY))
+    }
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -42,9 +46,14 @@ pub struct Diffoscope {
     #[serde(default)]
     pub args: Vec<String>,
     pub timeout: Option<u64>,
-    #[serde(default = "sigkill_default_delay")]
-    pub sigkill_delay: u64,
+    pub sigkill_delay: Option<u64>,
     pub max_bytes: Option<usize>,
+}
+
+impl Diffoscope {
+    pub fn sigkill_delay(&self) -> Duration {
+        Duration::from_secs(self.sigkill_delay.unwrap_or(SIGKILL_DEFAULT_DELAY))
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
