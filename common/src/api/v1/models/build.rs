@@ -6,8 +6,8 @@ use diesel::{
 };
 use serde::{Deserialize, Serialize};
 use std::error::Error;
-use std::fmt;
-use std::fmt::Formatter;
+use std::fmt::{self, Formatter};
+use std::str::FromStr;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct RebuildReport {
@@ -65,10 +65,10 @@ impl fmt::Display for BuildStatusParseError {
 
 impl Error for BuildStatusParseError {}
 
-impl TryFrom<&str> for BuildStatus {
-    type Error = BuildStatusParseError;
+impl FromStr for BuildStatus {
+    type Err = BuildStatusParseError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "GOOD" => Ok(BuildStatus::Good),
             "BAD" => Ok(BuildStatus::Bad),
@@ -85,7 +85,7 @@ impl TryFrom<&str> for BuildStatus {
 impl FromSql<Text, Sqlite> for BuildStatus {
     fn from_sql(bytes: SqliteValue) -> diesel::deserialize::Result<Self> {
         let t = <String as FromSql<Text, Sqlite>>::from_sql(bytes)?;
-        Ok(t.as_str().try_into()?)
+        Ok(t.parse()?)
     }
 }
 
@@ -147,10 +147,10 @@ impl fmt::Display for ArtifactStatusParseError {
 
 impl Error for ArtifactStatusParseError {}
 
-impl TryFrom<&str> for ArtifactStatus {
-    type Error = ArtifactStatusParseError;
+impl FromStr for ArtifactStatus {
+    type Err = ArtifactStatusParseError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "GOOD" => Ok(ArtifactStatus::Good),
             "BAD" => Ok(ArtifactStatus::Bad),
@@ -166,7 +166,7 @@ impl TryFrom<&str> for ArtifactStatus {
 impl FromSql<Text, Sqlite> for ArtifactStatus {
     fn from_sql(bytes: SqliteValue) -> diesel::deserialize::Result<Self> {
         let t = <String as FromSql<Text, Sqlite>>::from_sql(bytes)?;
-        Ok(t.as_str().try_into()?)
+        Ok(t.parse()?)
     }
 }
 
